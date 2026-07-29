@@ -1,0 +1,117 @@
+name: Desktop CI/CD
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Read version from updater.py
+        id: ver
+        shell: pwsh
+        run: |
+          $txt = Get-Content updater.py -Raw
+          if ($txt -notmatch 'APP_VERSION_CODE\s*=\s*(\d+)') { throw "APP_VERSION_CODE missing" }
+          $code = $Matches[1]
+          if ($txt -notmatch 'APP_VERSION_NAME\s*=\s*"([^"]+)"') { throw "APP_VERSION_NAME missing" }
+          $name = $Matches[1]
+          "version_code=$code" >> $env:GITHUB_OUTPUT
+          "version_name=$name" >> $env:GITHUB_OUTPUT
+          echo "Desktop version $name ($code)"
+
+      - name: Build portable exe (PyInstaller)
+        run: |
+          python -m PyInstaller --noconfirm --clean `
+            --name "WhiskeyMikesFarminTrap" `
+            --windowed `
+            --onefile `
+            --icon "assets/app.ico" `
+            --add-data "assets/app.ico;assets" `
+            --add-data "assets/gengar_header.png;assets" `
+            --collect-all customtkinter `
+            --collect-all rapidocr_onnxruntime `
+            --collect-all onnxruntime `
+            --hidden-import PIL._tkinter_finder `
+            --hidden-import pynput.keyboard._win32 `
+            --hidden-import pynput.mouse._win32 `
+            --hidden-import updater `
+            main.py
+
+      - name: Package release folder + zip
+        shell: pwsh
+        run: |
+          $name = "${{ steps.ver.outputs.version_name }}"
+          $code = "${{ steps.ver.outputs.version_code }}"
+          if (-not (Test-Path "dist/WhiskeyMikesFarminTrap.exe")) { throw "exe missing" }
+
+          $pkg = "release/WhiskeyMikesFarminTrap"
+          if (Test-Path $pkg) { Remove-Item $pkg -Recurse -Force }
+          New-Item -ItemType Directory -Force -Path "$pkg/assets" | Out-Null
+          Copy-Item "dist/WhiskeyMikesFarminTrap.exe" "$pkg/WhiskeyMikesFarminTrap.exe" -Force
+          Copy-Item "HOW_TO_USE.txt","CreateDesktopShortcut.bat","CreateDesktopShortcut.ps1" $pkg -Force -ErrorAction SilentlyContinue
+          Copy-Item "assets/app.ico","assets/gengar_header.png" "$pkg/assets/" -Force
+
+          $zip = "release/WhiskeyMikesFarminTrap_$name.zip"
+          if (Test-Path $zip) { Remove-Item $zip -Force }
+          Compress-Archive -Path $pkg -DestinationPath $zip -Force
+
+          Copy-Item "dist/WhiskeyMikesFarminTrap.exe" "release/WhiskeyMikesFarminTrap.exe" -Force
+
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          [IO.File]::WriteAllText(
+            "release/latest.json",
+            "{`n  `"versionCode`": $code,`n  `"versionName`": `"$name`"`n}`n",
+            $utf8
+          )
+          Get-ChildItem release | Format-Table Name, Length
+
+      - name: Upload build artifact (CI)
+        uses: actions/upload-artifact@v4
+        with:
+          name: farmin-trap-${{ steps.ver.outputs.version_name }}
+          path: |
+            release/WhiskeyMikesFarminTrap.exe
+            release/WhiskeyMikesFarminTrap_${{ steps.ver.outputs.version_name }}.zip
+            release/latest.json
+
+      - name: Publish GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/WhiskeyMikesFarminTrap.exe
+            release/WhiskeyMikesFarminTrap_${{ steps.ver.outputs.version_name }}.zip
+            release/latest.json
+          body: |
+            versionCode=${{ steps.ver.outputs.version_code }}
+
+            Whiskey Mike's Farmin Trap ${{ steps.ver.outputs.version_name }}
+
+            - Auto-built by GitHub Actions
+            - In-app: Controls → CHECK FOR UPDATE
+          fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

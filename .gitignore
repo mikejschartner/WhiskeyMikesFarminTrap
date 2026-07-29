@@ -1,0 +1,30 @@
+# Python / local junk
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Build outputs
+build/
+dist/
+release/
+*.spec
+WhiskeyMikesFarminTrap.exe
+
+# Runtime data (lives outside repo for users)
+FarminTrap_Data/
+logs/
+screenshots/
+*.log
+config.json
+config.json.bak
+config.json.tmp
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.zip

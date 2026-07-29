@@ -1,0 +1,39 @@
+WHISKEY MIKE'S FARMIN TRAP — how to use
+=====================================
+
+IMPORTANT
+---------
+Keep the .exe INSIDE this folder. Do not drag only the .exe onto your Desktop.
+Everything the app creates stays in FarminTrap_Data next to the .exe
+(config, logs, screenshots, updates) so your Desktop stays clean and
+updates never wipe your calibration.
+
+GitHub auto-update ONLY replaces WhiskeyMikesFarminTrap.exe.
+It never deletes or overwrites FarminTrap_Data\config.json.
+The app also keeps config.json.bak and auto-restores if config ever looks wiped.
+
+1) Unzip this folder somewhere (Desktop is fine).
+2) Open the folder and double-click WhiskeyMikesFarminTrap.exe
+   (optional: run CreateDesktopShortcut.bat for a Gengar Desktop icon)
+3) Windows may warn "Unknown publisher" — More info → Run anyway.
+4) In the app:
+   - Calibration tab: set screen regions + click points in a battle
+   - Farm tab: targets, balls, False Swipe, Humanize inputs
+   - F6 start / F12 stop
+5) Keep the GAME focused when farming.
+6) CHECK FOR UPDATE downloads and installs the new .exe automatically,
+   then restarts. Your FarminTrap_Data config is kept.
+
+Tips
+----
+- First launch can take ~10–20 seconds while OCR unpacks.
+- If antivirus blocks it, allow this folder.
+- Friends each need to calibrate for THEIR monitor.
+- Leave "Game window title" blank for fullscreen.
+- Bag ball names: calibrate with Items open so ball type is verified.
+- Turn False Swipe OFF if you don't want Fight/HP mapping overnight.
+
+Controls
+--------
+F6  = Start
+F12 = Stop

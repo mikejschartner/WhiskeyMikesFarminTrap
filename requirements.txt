@@ -1,0 +1,11 @@
+customtkinter==6.0.0
+mss==10.2.0
+numpy>=2.0
+opencv-python>=4.8
+pillow>=10.0
+PyAutoGUI==0.9.54
+PyGetWindow==0.0.9
+pynput==1.8.2
+RapidFuzz>=3.0
+rapidocr-onnxruntime==1.4.4
+pyinstaller>=6.0
