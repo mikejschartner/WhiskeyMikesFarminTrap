@@ -108,7 +108,7 @@ jobs:
           body: |
             versionCode=${{ steps.ver.outputs.version_code }}
 
-            Whiskey Mike's Farmin Trap ${{ steps.ver.outputs.version_name }}
+            WMMods ${{ steps.ver.outputs.version_name }}
 
             - Auto-built by GitHub Actions
             - In-app: Controls → CHECK FOR UPDATE

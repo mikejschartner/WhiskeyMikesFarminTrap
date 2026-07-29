@@ -1,4 +1,4 @@
-﻿"""GitHub auto-update for the PC Farmin Trap (separate from the phone APK)."""
+﻿"""GitHub auto-update for WMMods desktop (separate from the phone APK)."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from pathlib import Path
 
 # ★ KEYSTONE = 1.5.45 (farm + dual-OCR PvP). Prefer staying on this baseline.
 # Don't regress farm without a deliberate tested change.
-APP_VERSION_CODE = 73
-APP_VERSION_NAME = "1.5.49"
+APP_VERSION_CODE = 74
+APP_VERSION_NAME = "1.5.50"
 KEYSTONE_VERSION_NAME = "1.5.45"
 KEYSTONE_VERSION_CODE = 69
 GITHUB_OWNER = "mikejschartner"
@@ -155,7 +155,7 @@ def apply_exe_update(
     lines = [
         "@echo off",
         "setlocal EnableExtensions",
-        "echo Applying Farmin Trap update - please wait...",
+        "echo Applying WMMods update - please wait...",
         f"set TARGET_PID={pid}",
         "set /a TRIES=0",
         ":waitpid",

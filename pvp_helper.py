@@ -131,7 +131,7 @@ def speed_verdict(my_spe: int | None, their_spe: int | None) -> tuple[str, str]:
 
 
 class PvpOverlay:
-    """Always-on-top: THEM | YOU | SPEED | MATCHUP. F2 triggers matrix gag."""
+    """Always-on-top: THEM | YOU | SPEED | MATCHUP."""
 
     def __init__(self, master):
         self.master = master
@@ -151,10 +151,6 @@ class PvpOverlay:
         self._verdict_color = "#94A3B8"
         self._keep_job = None
         self._visible = False
-        self._gag_running = False
-        self._gag_job = None
-        self._gag_canvas: Optional[tk.Canvas] = None
-        self._gag_hide_after = False
 
     def show(self) -> None:
         self._visible = True
@@ -349,7 +345,7 @@ class PvpOverlay:
             if not self._visible:
                 return
             self._assert_front()
-            if self._dot is not None and not self._gag_running:
+            if self._dot is not None:
                 try:
                     cur = str(self._dot.cget("text_color")).lower()
                     nxt = "#86EFAC" if cur == "#22c55e" else "#22C55E"
@@ -369,15 +365,6 @@ class PvpOverlay:
         verdict: str,
         verdict_color: str,
     ) -> None:
-        if self._gag_running:
-            # Cache latest OCR while gag plays; don't fight the canvas.
-            self._text = (body or "—").strip()
-            self._you_text = (you_body or "YOU: —").strip()
-            self._speed = (speed or "—").strip()
-            self._speed_color = speed_color or "#94A3B8"
-            self._verdict = (verdict or "—").strip()
-            self._verdict_color = verdict_color or "#94A3B8"
-            return
         self._text = (body or "—").strip()
         self._you_text = (you_body or "YOU: —").strip()
         self._speed = (speed or "—").strip()
@@ -440,7 +427,6 @@ class PvpOverlay:
 
     def hide(self) -> None:
         self._visible = False
-        self._stop_gag(clear_only=True)
         if self._keep_job is not None:
             try:
                 self.master.after_cancel(self._keep_job)
@@ -463,209 +449,6 @@ class PvpOverlay:
                 win.destroy()
         except Exception:
             pass
-
-    # ── F2 matrix easter egg ───────────────────────────────────────────
-
-    def play_matrix_gag(self) -> None:
-        """Matrix rain on the top overlay: Dayton… then reverse… Taylor…"""
-        if self._gag_running:
-            return
-        was_visible = self._visible and self.win is not None
-        self._gag_hide_after = not was_visible
-        if not was_visible:
-            self.show()
-        win = self.win
-        if win is None:
-            return
-        self._gag_running = True
-        try:
-            sw = int(win.winfo_screenwidth())
-        except Exception:
-            sw = 1280
-        width = min(1480, max(1100, sw - 40))
-        height = 220
-        try:
-            geo = win.geometry()
-            parts = geo.split("+")
-            xy = parts[1:] if len(parts) >= 3 else ["0", "12"]
-            win.geometry(f"{width}x{height}+{xy[0]}+{xy[1]}")
-        except Exception:
-            pass
-
-        canvas = tk.Canvas(
-            win, bg="#050A12", highlightthickness=0, bd=0
-        )
-        canvas.place(x=0, y=0, relwidth=1, relheight=1)
-        self._gag_canvas = canvas
-        try:
-            canvas.lift()
-        except Exception:
-            pass
-
-        state = {
-            "phase": "down1",  # down1 -> hold1 -> up1 -> down2 -> hold2 -> done
-            "tick": 0,
-            "hold_left": 0,
-            "reveal": 0,
-            "cols": [],
-            "msg": "Dayton is gay",
-            "w": width,
-            "h": height,
-        }
-        gap = 22
-        count = max(8, width // gap)
-        pool = list("01ABCDEFGHIJKLMNOPQRSTUVWXYZ#$%&*+=<>")
-        for i in range(count):
-            if random.random() < 0.18:
-                continue
-            state["cols"].append(
-                {
-                    "x": i * gap + 8,
-                    "y": random.uniform(-height, height * 0.2),
-                    "speed": random.uniform(3.0, 6.5),
-                    "trail": random.randint(5, 10),
-                    "chars": [random.choice(pool) for _ in range(6)],
-                }
-            )
-
-        def _draw_message(msg: str, reveal: int, color: str = "#86EFAC") -> None:
-            shown = msg[: max(0, reveal)]
-            if not shown:
-                return
-            canvas.create_text(
-                width // 2,
-                height // 2,
-                text=shown,
-                fill=color,
-                font=("Consolas", 28, "bold"),
-                anchor="center",
-                tags="msg",
-            )
-
-        def _tick():
-            self._gag_job = None
-            if not self._gag_running or self._gag_canvas is None:
-                return
-            try:
-                if not win.winfo_exists():
-                    self._stop_gag(clear_only=True)
-                    return
-            except Exception:
-                self._stop_gag(clear_only=True)
-                return
-
-            canvas = self._gag_canvas
-            state["tick"] += 1
-            phase = state["phase"]
-            going_up = phase == "up1"
-            holding = phase in ("hold1", "hold2")
-            msg = state["msg"]
-            canvas.delete("all")
-
-            if phase in ("down1", "down2"):
-                if state["tick"] % 3 == 0 and state["reveal"] < len(msg):
-                    state["reveal"] += 1
-                if state["reveal"] >= len(msg) and state["tick"] > len(msg) * 4:
-                    state["phase"] = "hold1" if phase == "down1" else "hold2"
-                    state["hold_left"] = 32
-            elif holding:
-                state["hold_left"] -= 1
-                if state["hold_left"] <= 0:
-                    if phase == "hold1":
-                        state["phase"] = "up1"
-                        state["reveal"] = len(msg)
-                        state["tick"] = 0
-                    else:
-                        state["phase"] = "done"
-            elif phase == "up1":
-                if state["tick"] % 2 == 0 and state["reveal"] > 0:
-                    state["reveal"] -= 1
-                if state["tick"] > 45:
-                    state["phase"] = "down2"
-                    state["msg"] = "Taylor is Gay too"
-                    state["reveal"] = 0
-                    state["tick"] = 0
-                    for col in state["cols"]:
-                        col["y"] = random.uniform(-height, -20)
-                        col["speed"] = random.uniform(3.0, 6.5)
-
-            if state["phase"] == "done":
-                self._finish_gag()
-                return
-
-            for col in state["cols"]:
-                if not holding:
-                    dy = -col["speed"] if going_up else col["speed"]
-                    col["y"] += dy
-                    if phase in ("down1", "down2") and state["reveal"] >= len(msg):
-                        col["speed"] = max(0.35, col["speed"] * 0.985)
-
-                    col["chars"].insert(0, random.choice(pool))
-                    if len(col["chars"]) > col["trail"]:
-                        col["chars"].pop()
-
-                    if not going_up and col["y"] - col["trail"] * 14 > height + 30:
-                        col["y"] = -random.randint(40, 180)
-                        col["speed"] = random.uniform(3.0, 6.5)
-                    if going_up and col["y"] + col["trail"] * 14 < -30:
-                        col["y"] = height + random.randint(40, 160)
-                        col["speed"] = random.uniform(3.0, 6.5)
-
-                for i, ch in enumerate(col["chars"]):
-                    yy = col["y"] - i * 14
-                    if yy < -24 or yy > height + 24:
-                        continue
-                    if i == 0:
-                        color = "#BBF7D0"
-                    elif i < 3:
-                        color = "#4ADE80"
-                    else:
-                        color = "#166534"
-                    canvas.create_text(
-                        col["x"], yy, text=ch, fill=color,
-                        font=("Consolas", 12, "bold"), anchor="nw",
-                    )
-
-            _draw_message(msg, state["reveal"])
-            self._gag_job = self.master.after(55, _tick)
-
-        self._gag_job = self.master.after(40, _tick)
-
-    def _finish_gag(self) -> None:
-        hide_after = self._gag_hide_after
-        self._stop_gag(clear_only=True)
-        self._gag_running = False
-        if hide_after:
-            self.hide()
-        else:
-            # Restore normal content sizing
-            self.set_content(
-                self._text,
-                self._you_text,
-                self._speed,
-                self._speed_color,
-                self._verdict,
-                self._verdict_color,
-            )
-            self._assert_front()
-            _set_clickthrough(self.win)
-
-    def _stop_gag(self, *, clear_only: bool = False) -> None:
-        if self._gag_job is not None:
-            try:
-                self.master.after_cancel(self._gag_job)
-            except Exception:
-                pass
-            self._gag_job = None
-        if self._gag_canvas is not None:
-            try:
-                self._gag_canvas.destroy()
-            except Exception:
-                pass
-            self._gag_canvas = None
-        if not clear_only:
-            self._gag_running = False
-
 
 class PvpNameReader:
     """PvP-only name OCR for a dedicated region (not farm name_region)."""

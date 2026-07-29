@@ -11,13 +11,13 @@ if (-not (Test-Path $Exe)) {
 }
 
 $Desktop = [Environment]::GetFolderPath("Desktop")
-$ShortcutPath = Join-Path $Desktop "Whiskey Mike's Farmin Trap.lnk"
+$ShortcutPath = Join-Path $Desktop "WMMods.lnk"
 $Wsh = New-Object -ComObject WScript.Shell
 $Shortcut = $Wsh.CreateShortcut($ShortcutPath)
 $Shortcut.TargetPath = $Exe
 $Shortcut.WorkingDirectory = $AppDir
 $Shortcut.WindowStyle = 1
-$Shortcut.Description = "Whiskey Mike's Farmin Trap"
+$Shortcut.Description = "WMMods"
 if (Test-Path $Ico) {
     $Shortcut.IconLocation = "$Ico,0"
 } else {

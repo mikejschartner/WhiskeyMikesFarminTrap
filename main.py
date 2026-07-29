@@ -32,7 +32,7 @@ from pvp_helper import PvpNameReader, PvpOverlay, PvpScanner
 
 import tkinter as tk
 
-APP_NAME = "Whiskey Mike's Farmin Trap"
+APP_NAME = "WMMods"
 
 
 def _app_dir() -> Path:
@@ -232,13 +232,6 @@ COLORS = {
     "danger": "#DC2626",
     "success": "#22C55E",
     "warning": "#F59E0B",
-    "matrix": "#22C55E",
-    "matrix_dim": "#14532D",
-    "matrix_head": "#BBF7D0",
-    "matrix_word": "#C4B5FD",
-    "matrix_glow": "#A855F7",
-    "matrix_glow_soft": "#7C3AED",
-    "matrix_glow_core": "#E9D5FF",
 }
 
 # National Pokédex through Gen IX. Keeping this list built in means no separate data file is needed.
@@ -3059,7 +3052,7 @@ class SnipeWatcher:
         self.q.put((kind, value))
 
     def status(self, text: str) -> None:
-        app_log(f"[Snipes] {text}")
+        app_log(f"[Auto Entry] {text}")
         self.emit("snipes", text)
 
     def start(self) -> None:
@@ -3130,7 +3123,7 @@ class SnipeWatcher:
                 self.bot._needs_game_focus = True
                 time.sleep(0.25)
                 self.bot.set_paused(False)
-                self.status("Farm resumed after snipe — reclaiming game focus")
+                self.status("Farm resumed after Auto Entry — reclaiming game focus")
 
     def run(self) -> None:
         while not self.stop_event.is_set():
@@ -3200,210 +3193,6 @@ class SearchablePokemon(ctk.CTkFrame):
         self.refresh()
 
 
-class MatrixRainBackground:
-    """Gengar + Matrix rain on a canvas behind the mod menu UI.
-
-    Streams scramble letters from "GOTTA CATCH EM ALL", and columns
-    randomly lock in to spell those words as they fall.
-    """
-
-    PHRASE = "GOTTA CATCH EM ALL"
-    WORDS = ("GOTTA", "CATCH", "EM", "ALL", "GOTTA CATCH EM ALL")
-
-    def __init__(self, parent: tk.Misc):
-        self._parent = parent
-        self._alive = False
-        self._job: Optional[str] = None
-        self._cols: list[dict] = []
-        self._layout_w = 0
-        self._layout_h = 0
-        self._font_main = ("Consolas", 12, "bold")
-        self._font_head = ("Consolas", 13, "bold")
-        letters = [c for c in self.PHRASE if c != " "]
-        self._pool = list(dict.fromkeys(letters + [c.lower() for c in letters]))
-
-        self.canvas = tk.Canvas(
-            parent, bg=COLORS["bg"], highlightthickness=0, bd=0
-        )
-        self.canvas.place(x=0, y=0, relwidth=1, relheight=1)
-        self._lower_canvas()
-        parent.bind("<Configure>", self._on_resize, add="+")
-
-    def _lower_canvas(self) -> None:
-        try:
-            self._parent.tk.call("lower", self.canvas._w)
-        except tk.TclError:
-            pass
-
-    def lower(self) -> None:
-        self._lower_canvas()
-
-    def start(self) -> None:
-        if self._alive:
-            return
-        self._alive = True
-        try:
-            self._parent.update_idletasks()
-            self._rebuild_columns()
-            self.lower()
-            self._tick()
-        except Exception as e:
-            print(f"Matrix rain start failed: {e}")
-            self.shutdown()
-
-    def _on_resize(self, event=None) -> None:
-        if event is not None and event.widget is not self._parent:
-            return
-        self.lower()
-        try:
-            w = max(int(self._parent.winfo_width()), 1)
-            h = max(int(self._parent.winfo_height()), 1)
-        except tk.TclError:
-            return
-        if abs(w - self._layout_w) > 40 or abs(h - self._layout_h) > 40:
-            self._layout_w = w
-            self._layout_h = h
-            self._rebuild_columns()
-
-    def _rebuild_columns(self) -> None:
-        try:
-            w = max(int(self._parent.winfo_width()), 200)
-            h = max(int(self._parent.winfo_height()), 200)
-        except tk.TclError:
-            return
-        gap = 30
-        count = min(28, max(6, w // gap))
-        self._cols = []
-        self._layout_w = w
-        self._layout_h = h
-        for i in range(count):
-            if random.random() < 0.30:
-                continue
-            self._cols.append(self._new_column(i * gap + 6, h, cold_start=True))
-
-    def _new_column(self, x: float, view_h: int, cold_start: bool = False) -> dict:
-        trail = random.randint(4, 8)
-        spell = random.choice(self.WORDS) if random.random() < 0.25 else None
-        return {
-            "x": x,
-            "y": random.uniform(-view_h, view_h * 0.15) if cold_start else -random.randint(40, 220),
-            "speed": random.uniform(2.4, 5.2),
-            "trail": trail,
-            "chars": [self._rand_char() for _ in range(trail)],
-            "spell": spell,
-            "spell_i": 0,
-            "next_spell_in": random.randint(40, 140),
-        }
-
-    def _rand_char(self) -> str:
-        return random.choice(self._pool)
-
-    def _next_char(self, col: dict) -> str:
-        spell = col.get("spell")
-        if spell:
-            while col["spell_i"] < len(spell) and spell[col["spell_i"]] == " ":
-                col["spell_i"] += 1
-            if col["spell_i"] < len(spell):
-                ch = spell[col["spell_i"]]
-                col["spell_i"] += 1
-                if random.random() < 0.45:
-                    ch = ch.lower()
-                return ch
-            col["spell"] = None
-            col["spell_i"] = 0
-            col["next_spell_in"] = random.randint(50, 160)
-        col["next_spell_in"] = int(col.get("next_spell_in", 0)) - 1
-        if col["next_spell_in"] <= 0 and random.random() < 0.5:
-            col["spell"] = random.choice(self.WORDS)
-            col["spell_i"] = 0
-            col["next_spell_in"] = random.randint(70, 180)
-        if random.random() < 0.12:
-            return random.choice(random.choice(("GOT", "TAC", "CAT", "ALL", "EM", "CHA")))
-        return self._rand_char()
-
-    def _tick(self) -> None:
-        if not self._alive:
-            return
-        try:
-            if not self._parent.winfo_exists():
-                return
-            self.lower()
-            h = max(int(self._parent.winfo_height()), 100)
-            w = max(int(self._parent.winfo_width()), 100)
-            if w > 100 and (not self._cols or abs(self._layout_w - w) > 100):
-                self._rebuild_columns()
-
-            self.canvas.delete("rain")
-            for col in self._cols:
-                col["y"] += col["speed"]
-                col["chars"].insert(0, self._next_char(col))
-                if len(col["chars"]) > col["trail"]:
-                    col["chars"].pop()
-
-                if col["y"] - col["trail"] * 15 > h + 20:
-                    fresh = self._new_column(col["x"], h, cold_start=False)
-                    col.clear()
-                    col.update(fresh)
-
-                spelling = col.get("spell") is not None
-                for i, ch in enumerate(col["chars"]):
-                    yy = col["y"] - i * 15
-                    if yy < -20 or yy > h + 20:
-                        continue
-                    xx = col["x"]
-                    if i == 0:
-                        color = COLORS["matrix_head"]
-                        font = self._font_head
-                        self.canvas.create_oval(
-                            xx - 3, yy - 2, xx + 15, yy + 16,
-                            fill=COLORS["matrix_glow_soft"], outline="", tags="rain",
-                        )
-                        self.canvas.create_text(
-                            xx, yy, text=ch, fill=COLORS["matrix_glow"],
-                            font=self._font_head, anchor="nw", tags="rain",
-                        )
-                    elif spelling and i < 5:
-                        color = COLORS["matrix_word"]
-                        font = self._font_main
-                        self.canvas.create_oval(
-                            xx - 1, yy, xx + 12, yy + 13,
-                            fill=COLORS["matrix_glow_soft"], outline="", tags="rain",
-                        )
-                    elif i < 2:
-                        color = COLORS["matrix"]
-                        font = self._font_main
-                        self.canvas.create_oval(
-                            xx + 1, yy + 2, xx + 10, yy + 12,
-                            fill=COLORS["matrix_glow_soft"], outline="", tags="rain",
-                        )
-                    else:
-                        color = COLORS["matrix_dim"]
-                        font = self._font_main
-
-                    self.canvas.create_text(
-                        xx, yy, text=ch, fill=color,
-                        font=font, anchor="nw", tags="rain",
-                    )
-        except Exception as e:
-            print(f"Matrix rain tick error: {e}")
-
-        if self._alive:
-            self._job = self._parent.after(70, self._tick)
-
-    def shutdown(self) -> None:
-        self._alive = False
-        if self._job is not None:
-            try:
-                self._parent.after_cancel(self._job)
-            except Exception:
-                pass
-            self._job = None
-        try:
-            self.canvas.destroy()
-        except Exception:
-            pass
-
-
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
@@ -3433,35 +3222,13 @@ class App(ctk.CTk):
         self._hotkey_last: dict[str, float] = {}
         self._pvp_overlay = PvpOverlay(self)
         self._pvp_scanner: Optional[PvpScanner] = None
-        self._matrix_rain: Optional[MatrixRainBackground] = None
         self._pulse_job = None
         self.update_status_var = ctk.StringVar(value="Checking GitHub for updates...")
-        self._matrix_rain = MatrixRainBackground(self)
         self._build()
-        self._matrix_rain.lower()
         self._setup_hotkeys()
         self.after(100, self.poll_events)
         self.after(1200, self.check_for_update)
-        self.after(400, self._start_matrix_rain)
         self.protocol("WM_DELETE_WINDOW", self.on_close)
-
-    def _start_matrix_rain(self) -> None:
-        if self._matrix_rain is None:
-            return
-        try:
-            self.update_idletasks()
-            self._matrix_rain.start()
-        except Exception as e:
-            print(f"Matrix rain failed to start: {e}")
-
-    def _stop_matrix_rain(self) -> None:
-        rain = self._matrix_rain
-        self._matrix_rain = None
-        if rain is not None:
-            try:
-                rain.shutdown()
-            except Exception:
-                pass
 
     def glass_frame(self, parent):
         return ctk.CTkFrame(
@@ -3506,15 +3273,15 @@ class App(ctk.CTk):
         titles = ctk.CTkFrame(header, fg_color="transparent")
         titles.pack(side="left", fill="both", expand=True)
         ctk.CTkLabel(
-            titles, text="WHISKEY MIKE'S", text_color=COLORS["purple"],
+            titles, text="WMMODS", text_color=COLORS["purple"],
             font=ctk.CTkFont(size=29, weight="bold")
         ).pack(anchor="w")
         ctk.CTkLabel(
-            titles, text="FARMIN TRAP", text_color=COLORS["text"],
+            titles, text="DESKTOP", text_color=COLORS["text"],
             font=ctk.CTkFont(size=21, weight="bold")
         ).pack(anchor="w")
         ctk.CTkLabel(
-            titles, text="Offline farming • F6 Farm • F7 Snipes • F8 PvP Helper • F12 Stop farm",
+            titles, text="Offline farming • F6 Farm • F7 Auto Entry • F8 PvP Helper • F12 Stop farm",
             text_color=COLORS["muted"]
         ).pack(anchor="w", pady=(2, 0))
 
@@ -3589,7 +3356,7 @@ class App(ctk.CTk):
         farm = tabs.add("Farm")
         calibrate = tabs.add("Calibration")
         controls = tabs.add("Controls")
-        snipes = tabs.add("Snipes")
+        snipes = tabs.add("Auto Entry")
         pvp = tabs.add("PvP Helper")
         stats = tabs.add("Stats")
 
@@ -3599,8 +3366,6 @@ class App(ctk.CTk):
         self._build_snipes(snipes)
         self._build_pvp(pvp)
         self._build_stats(stats)
-        if self._matrix_rain is not None:
-            self._matrix_rain.lower()
 
     def _build_farm(self, parent):
         page = ctk.CTkScrollableFrame(
@@ -3997,7 +3762,7 @@ class App(ctk.CTk):
         wrap.pack(fill="both", expand=True, padx=8, pady=8)
         ctk.CTkLabel(
             wrap,
-            text="WM SNIPES",
+            text="AUTO ENTRY",
             text_color=COLORS["purple"],
             font=ctk.CTkFont(size=18, weight="bold"),
         ).pack(anchor="w", padx=18, pady=(16, 4))
@@ -4013,12 +3778,12 @@ class App(ctk.CTk):
         self.snipes_enabled_var = ctk.BooleanVar(value=False)
         ctk.CTkLabel(
             wrap,
-            text="Press F7 to start/stop sniping (separate from F6 farming).",
+            text="Press F7 to start/stop Auto Entry (separate from F6 farming).",
             text_color=COLORS["muted"],
         ).pack(anchor="w", padx=18, pady=(0, 8))
         self.snipes_run_btn = ctk.CTkButton(
             wrap,
-            text="START SNIPES (F7)",
+            text="START AUTO ENTRY (F7)",
             fg_color=COLORS["purple"],
             hover_color=COLORS["purple2"],
             height=40,
@@ -4126,7 +3891,7 @@ class App(ctk.CTk):
 
         ctk.CTkButton(
             wrap,
-            text="SAVE SNIPES SETTINGS",
+            text="SAVE AUTO ENTRY SETTINGS",
             fg_color=COLORS["purple"],
             hover_color=COLORS["purple2"],
             command=self.save_snipes_from_ui,
@@ -4363,12 +4128,6 @@ class App(ctk.CTk):
             str(payload.get("verdict_color") or "#94A3B8"),
         )
 
-    def _play_pvp_matrix_gag(self) -> None:
-        try:
-            self._pvp_overlay.play_matrix_gag()
-        except Exception as e:
-            print(f"Matrix gag failed: {e}")
-
     def check_for_update(self):
         self.update_status_var.set("Checking GitHub…")
         self.update_idletasks()
@@ -4404,7 +4163,7 @@ class App(ctk.CTk):
                     def ready_apply():
                         self.update_status_var.set(
                             f"Update v{info.version_name} downloaded.\n"
-                            "Installing — app will close. Reopen Farmin Trap "
+                            "Installing — app will close. Reopen WMMods "
                             "when it finishes (or wait for auto-relaunch).\n"
                             "Your FarminTrap_Data calibrations are kept "
                             "(config.json + auto backup)."
@@ -4516,13 +4275,13 @@ class App(ctk.CTk):
             self.snipes.settings = self.settings
             self.bot.settings = self.settings
             if hasattr(self, "status_var"):
-                self.status_var.set("Snipes settings saved — press F7 to run")
+                self.status_var.set("Auto Entry settings saved — press F7 to run")
         except ValueError:
             if hasattr(self, "status_var"):
-                self.status_var.set("Check snipes numeric fields")
+                self.status_var.set("Check Auto Entry numeric fields")
 
     def toggle_snipes(self):
-        """F7 — start/stop snipes independently from farming."""
+        """F7 — start/stop Auto Entry independently from farming."""
         try:
             if self._sniping:
                 self.stop_snipes()
@@ -4533,7 +4292,7 @@ class App(ctk.CTk):
             # Never spam modal dialogs during hotkey storms — status line only.
             try:
                 if hasattr(self, "status_var"):
-                    self.status_var.set(f"Snipes error: {exc}")
+                    self.status_var.set(f"Auto Entry error: {exc}")
             except Exception:
                 pass
 
@@ -4541,7 +4300,7 @@ class App(ctk.CTk):
         self.save_snipes_from_ui()
         self.snipes.settings = self.settings
         if not self.settings.snipes_region.valid():
-            msg = "Calibrate the Snipes watch box first (Snipes tab → SELECT)."
+            msg = "Calibrate the Auto Entry watch box first (Auto Entry tab → SELECT)."
             self.snipes_status_var.set("Need watch box calibrated")
             if hasattr(self, "status_var"):
                 self.status_var.set(msg)
@@ -4549,7 +4308,7 @@ class App(ctk.CTk):
         if not self.settings.snipes_click_point.valid():
             msg = (
                 "Calibrate the Add me click point first "
-                "(Snipes tab → SELECT when Add me is visible)."
+                "(Auto Entry tab → SELECT when Add me is visible)."
             )
             self.snipes_status_var.set("Need Add me click point")
             if hasattr(self, "status_var"):
@@ -4559,14 +4318,14 @@ class App(ctk.CTk):
         try:
             self.settings.save()
         except Exception as e:
-            app_log(f"Snipes start: config save skipped ({e})")
+            app_log(f"Auto Entry start: config save skipped ({e})")
         self.snipes.start()
         self._sniping = True
-        self.snipes_status_var.set("SNIPING — watching for Add me")
+        self.snipes_status_var.set("AUTO ENTRY — watching for Add me")
         if hasattr(self, "snipes_run_btn"):
-            self.snipes_run_btn.configure(text="STOP SNIPES (F7)", fg_color=COLORS["panel2"])
+            self.snipes_run_btn.configure(text="STOP AUTO ENTRY (F7)", fg_color=COLORS["panel2"])
         if hasattr(self, "status_var"):
-            self.status_var.set("Snipes running (F7 to stop)")
+            self.status_var.set("Auto Entry running (F7 to stop)")
         self._sync_run_indicators()
         self.lift()
         try:
@@ -4581,14 +4340,14 @@ class App(ctk.CTk):
         try:
             self.settings.save()
         except Exception as e:
-            app_log(f"Snipes stop: config save skipped ({e})")
+            app_log(f"Auto Entry stop: config save skipped ({e})")
         self.snipes_status_var.set("Stopped")
         if hasattr(self, "snipes_run_btn"):
             self.snipes_run_btn.configure(
-                text="START SNIPES (F7)", fg_color=COLORS["purple"]
+                text="START AUTO ENTRY (F7)", fg_color=COLORS["purple"]
             )
         if hasattr(self, "status_var"):
-            self.status_var.set("Snipes stopped")
+            self.status_var.set("Auto Entry stopped")
         self._sync_run_indicators()
 
     def _toggle_snipes_enabled(self):
@@ -4718,7 +4477,7 @@ class App(ctk.CTk):
         if self._running:
             return "FARMING ACTIVE"
         if self._sniping:
-            return "SNIPING ACTIVE"
+            return "AUTO ENTRY ACTIVE"
         return ""
 
     def _sync_run_indicators(self) -> None:
@@ -4729,13 +4488,13 @@ class App(ctk.CTk):
             self.run_dot.configure(text_color=COLORS["success"])
             if self._running and self._sniping:
                 self.run_label.configure(text="FARM+SE", text_color=COLORS["success"])
-                self.activity_var.set("Farming + sniping (SE) — F12 stop farm • F7 stop snipes")
+                self.activity_var.set("Farming + Auto Entry (SE) — F12 stop farm • F7 stop Auto Entry")
             elif self._running:
                 self.run_label.configure(text="RUNNING", text_color=COLORS["success"])
                 self.activity_var.set("Bot is working — press F12 to stop farm")
             else:
-                self.run_label.configure(text="SNIPING", text_color=COLORS["success"])
-                self.activity_var.set("Snipes watching — press F7 to stop")
+                self.run_label.configure(text="AUTO ENTRY", text_color=COLORS["success"])
+                self.activity_var.set("Auto Entry watching — press F7 to stop")
             self.activity_strip.configure(border_color=COLORS["success"], fg_color="#0F1F14")
             self._show_overlay()
             self._update_overlay_text(title)
@@ -4858,8 +4617,6 @@ class App(ctk.CTk):
                     _schedule("f7", self.toggle_snipes, 0.65)
                 elif key == keyboard.Key.f8:
                     _schedule("f8", self.toggle_pvp)
-                elif key == keyboard.Key.f2:
-                    _schedule("f2", self._play_pvp_matrix_gag, 1.2)
             except Exception as e:
                 print(f"Hotkey error: {e}")
 
@@ -4913,7 +4670,6 @@ class App(ctk.CTk):
         self.snipes.stop()
         self.bot.stop()
         self._hide_overlay()
-        self._stop_matrix_rain()
         if getattr(self, "_hotkey_listener", None):
             self._hotkey_listener.stop()
         self.destroy()

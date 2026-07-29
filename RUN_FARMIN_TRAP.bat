@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Whiskey Mike's Farmin Trap
+title WMMods
 
 cd /d "%~dp0"
 
@@ -25,7 +25,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-echo Starting Whiskey Mike's Farmin Trap...
+echo Starting WMMods...
 python main.py
 
 if errorlevel 1 (
